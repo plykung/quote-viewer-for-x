@@ -438,8 +438,9 @@ function drawToggle(branch) {
 const isCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const scrollBehavior = () => (isCalm() ? 'instant' : 'smooth');
 
-function goTo(body, block = 'center', target = body) {
-  target.scrollIntoView({ block, behavior: scrollBehavior() });
+function goTo(body, block = 'center') {
+  const column = view.columns.find(({ scroller }) => scroller.contains(body));
+  aim(column, () => distanceTo(column, body, block), scrollBehavior());
   body.animate({ outline: ['3px solid var(--link)', '3px solid transparent'], outlineOffset: ['6px', '6px'], borderRadius: ['8px', '8px'] }, { duration: 1800, easing: 'ease-in' });
 }
 
@@ -747,23 +748,27 @@ const focusColumn = (position) => view.columns[position].scroller.focus({ preven
 
 // id is the post at the top, focusId the one that was opened, and from the post whose card led here.
 function createColumn({ id, path = new Map(), focusId = id, from, kept = new Map(), sort = 'x' }) {
-  const column = { id, path, focusId, from, kept, sort, stuck: null, returnTo: null, branches: new Set(), root: el('article', { className: 'qv-root' }) };
+  const column = { id, path, focusId, from, kept, sort, stuck: null, returnTo: null, aim: null, isAiming: false, branches: new Set(), root: el('article', { className: 'qv-root' }) };
   column.earlier = el('button', { type: 'button', className: 'qv-earlier', hidden: true, onclick: () => openEarlier(column) },
     icon('earlier'), 'Show earlier conversation');
   column.thread = el('div', { className: 'qv-thread' }, column.earlier, column.root);
   column.scroller = el('section', { className: 'qv-column', tabIndex: -1 }, drawBar(column), column.thread);
   column.scroller.addEventListener('scroll', () => drawSticky(column), { passive: true });
   column.scroller.addEventListener('scrollend', () => {
+    // Photos and replies that loaded on the way can have moved the target, so check once that it is in the right spot.
+    if (column.isAiming) aim(column, column.aim, 'instant');
+    column.isAiming = false;
     column.anchor = findAnchor(column);
   });
-  // Photos and replies that load later would push the opened post away, so it stays in the middle until you take over.
+  // Photos and replies that load later would push the post you went to away, so it stays in its spot until you take over.
   new ResizeObserver(() => {
-    if (column.isCentered) center(column);
+    if (column.aim && !column.isAiming) aim(column, column.aim, 'instant');
     drawSticky(column);
   }).observe(column.thread);
   for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
     column.scroller.addEventListener(type, () => {
-      column.isCentered = false;
+      column.aim = null;
+      column.isAiming = false;
     }, { passive: true });
   }
   return column;
@@ -790,11 +795,35 @@ function drawBar(column) {
   return column.bar;
 }
 
+// Where the part of a column that nothing covers starts: below the bar and the line of a sticky post, shown or not.
+const topEdge = ({ bar }) => bar.getBoundingClientRect().bottom + STICKY_HEIGHT;
+
+// How far to scroll to put a post in the middle or at the start of that part. One too tall for the middle goes to the start.
+function distanceTo(column, body, block) {
+  const { scroller, root } = column;
+  if (!body.getClientRects().length) return 0; // In a closed branch, or the whole view is hidden.
+  if (block === 'start' && body === bodyOf(root)) return -scroller.scrollTop; // The first post goes all the way to the top.
+  const { top, height } = body.getBoundingClientRect();
+  const start = topEdge(column) + 10; // Leaves room for the outline around the post.
+  const spare = scroller.getBoundingClientRect().bottom - start - height;
+  return top - start - (block === 'center' ? Math.max(0, spare / 2) : 0);
+}
+
+// Scrolls by a distance that is measured again when the scrolling ends and when something loads.
+function aim(column, measure, behavior) {
+  const { scroller } = column;
+  const from = scroller.scrollTop;
+  const to = Math.max(0, Math.min(from + measure(), scroller.scrollHeight - scroller.clientHeight));
+  column.aim = measure;
+  column.isAiming = behavior === 'smooth' && Math.abs(to - from) > 1; // Without a move there is no end to wait for.
+  scroller.scrollTo({ top: to, behavior });
+}
+
 // Keeps a one-line copy of the chosen post at the top once you have scrolled past it.
 // After a click on it, the line leads back to where you were, until you scroll past the post or that place again.
 function drawSticky(column) {
-  const { scroller, bar, stickyBox, root } = column;
-  const top = bar.getBoundingClientRect().bottom;
+  const { scroller, stickyBox, root } = column;
+  const top = topEdge(column);
   const isPast = (body) => {
     const { height, bottom } = body?.getBoundingClientRect() ?? {};
     return height > 0 && bottom <= top; // A post in a closed branch has no height.
@@ -804,7 +833,7 @@ function drawSticky(column) {
   let nearest = Infinity;
   for (const body of scroller.querySelectorAll('.qv-body')) {
     const { bottom } = body.getBoundingClientRect();
-    if (bottom > top + STICKY_HEIGHT && bottom < nearest) [reading, nearest] = [body, bottom];
+    if (bottom > top && bottom < nearest) [reading, nearest] = [body, bottom];
   }
   const opened = scroller.querySelector('.qv-opened > .qv-body');
   const found = {
@@ -832,19 +861,18 @@ function drawSticky(column) {
   if (stuck === column.stuck) return;
   column.stuck = stuck;
   const hadFocus = stickyBox.contains(document.activeElement);
-  scroller.style.setProperty('--stuck', stuck ? 1 : 0);
   stickyBox.replaceChildren(...(!stuck ? [] : [stuck === column.returnTo ? drawReturn(column) : drawPin(column, stuck)]));
   // Replacing the line would take the keyboard focus with it.
   if (hadFocus) (stickyBox.firstChild ?? scroller).focus({ preventScroll: true });
 }
 
 function drawPin(column, body) {
-  const { root, thread } = column;
+  const { root } = column;
   const post = posts.get(body.dataset.id);
   const onclick = () => {
     const spot = findAnchor(column) ?? { node: root, top: root.getBoundingClientRect().top };
     column.returnTo = { ...spot, post: body, hasArrived: false };
-    goTo(body, 'start', body === bodyOf(root) ? thread : body); // The first post goes all the way to the top.
+    goTo(body, 'start');
     drawSticky(column);
   };
   return el('button', { type: 'button', className: 'qv-sticky', title: 'Go to this post', onclick },
@@ -857,29 +885,29 @@ function drawReturn(column) {
   const onclick = () => {
     const { node, top } = column.returnTo;
     column.returnTo = null;
-    column.scroller.scrollBy({ top: node.getBoundingClientRect().top - top, behavior: scrollBehavior() });
+    aim(column, () => (node.getClientRects().length ? node.getBoundingClientRect().top - top : 0), scrollBehavior());
     drawSticky(column);
   };
   return el('button', { type: 'button', className: 'qv-sticky', onclick }, icon('return'), 'Back to where you were');
 }
-
-const center = ({ scroller }) => scroller.querySelector('.qv-opened > .qv-body')?.scrollIntoView({ block: 'center' });
 
 function fill(column) {
   column.rootBranches = ['replies', 'quotes'].map((kind) => createBranch(column.id, kind, column));
   column.root.append(...column.rootBranches.map((branch) => branch.box));
   column.rootBranches.forEach(openKnown);
   drawRoot(column);
-  column.isCentered = column.focusId !== column.id;
-  if (column.isCentered) center(column);
+  const opened = column.scroller.querySelector('.qv-opened > .qv-body');
+  if (opened && column.focusId !== column.id) aim(column, () => distanceTo(column, opened, 'center'), 'instant');
 }
 
 // Opens the conversation of a post that another one quotes or links to, at that post.
 async function openLinked(source, id, from) {
   const seen = view.columns.findIndex((column) => column.id === id || column.focusId === id);
   if (seen >= 0) {
-    if (view.columns[seen] === source) source.scroller.scrollTo(0, 0);
-    return look(seen);
+    const body = view.columns[seen] === source && source.scroller.querySelector(`.qv-body[data-id="${id}"]`);
+    look(seen);
+    if (body) goTo(body); // Last, because placing the columns would cut the scrolling short.
+    return;
   }
   const column = addColumn(source, { id, from });
   const note = el('p', { className: 'qv-finding', role: 'status' }, el('span', { className: 'qv-spinner' }), 'Finding this post’s thread…');
@@ -966,17 +994,22 @@ function back() {
 }
 
 // What you are looking at in a column: the card or button that the next column came from, or else the first post in sight.
-function findAnchor({ scroller }) {
+function findAnchor(column) {
+  const { scroller } = column;
   if (!scroller.scrollTop) return null;
-  const { top, bottom } = scroller.getBoundingClientRect();
+  const top = topEdge(column);
+  const { bottom } = scroller.getBoundingClientRect();
   const card = scroller.querySelector('.qv-active');
   const cardTop = card?.getBoundingClientRect().top;
   if (cardTop >= top && cardTop < bottom) return { node: card, top: cardTop };
+  let reading = null; // A post that started higher up, for when no other starts in sight.
   for (const node of scroller.querySelectorAll('.qv-body')) {
-    const nodeTop = node.getBoundingClientRect().top;
-    if (nodeTop >= top) return { node, top: nodeTop };
+    const rect = node.getBoundingClientRect();
+    if (rect.top >= bottom) break;
+    if (rect.top >= top) return { node, top: rect.top };
+    if (rect.bottom > top) reading = { node, top: rect.top };
   }
-  return null;
+  return reading;
 }
 
 // Puts this column at the left edge, as far as the row allows.

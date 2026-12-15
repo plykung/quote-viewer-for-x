@@ -24,7 +24,7 @@
 
 /* One column per thread, in a row that slides. */
 #quote-viewer .qv-row { display: flex; height: 100%; transition: translate .28s ease; }
-#quote-viewer .qv-column { flex: 0 0 calc(100% / var(--shown, 1)); box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; outline: none; scroll-padding-top: calc(44px + 32px * var(--stuck, 0)); }
+#quote-viewer .qv-column { flex: 0 0 calc(100% / var(--shown, 1)); box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; outline: none; scroll-padding-top: 76px; /* The bar and the line of a sticky post. */ }
 /* Stays in sight, in line with the thread below it. */
 #quote-viewer .qv-bar {
   position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between;
