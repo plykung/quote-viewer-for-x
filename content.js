@@ -15,6 +15,7 @@ const listNames = { quotes: 'search_by_raw_query', replies: 'threaded_conversati
 let limitedAt = 0; // when X last refused a request for being one too many
 let batch = null; // posts to load at a time, or null to take as many as X sends at once
 let highlight = true; // whether the opened post stands out
+let playGifs = true; // whether GIFs play without being asked
 let earlierCount = 1; // earlier conversations to show without being asked
 let columnCount = 2; // the most threads to show side by side
 let stickyPost = 'auto'; // the post that stays at the top while scrolling: 'auto', 'opened', 'parent', 'first' or 'off'
@@ -433,7 +434,8 @@ function drawToggle(branch) {
   rest.title = outcome === 'end' ? 'They may be private, deleted or hidden by X. Click to check again.' : 'Load more replies';
 }
 
-const scrollBehavior = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth');
+const isCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const scrollBehavior = () => (isCalm() ? 'instant' : 'smooth');
 
 function goTo(body, block = 'center', target = body) {
   target.scrollIntoView({ block, behavior: scrollBehavior() });
@@ -692,7 +694,7 @@ function drawGallery(items) {
     // Not really disabled, because that would drop the keyboard focus.
     previous.ariaDisabled = String(index === 0);
     next.ariaDisabled = String(index === items.length - 1);
-    for (const video of slides.querySelectorAll('video')) video.pause();
+    for (const video of slides.querySelectorAll(':scope > video')) video.pause();
   };
   slides.onscroll = show;
   show();
@@ -701,12 +703,25 @@ function drawGallery(items) {
 
 function drawMedia(item) {
   if (!item.video) return el('img', { src: item.image, alt: item.alt, loading: 'lazy' });
-  const gif = item.type === 'animated_gif';
-  const video = el('video', {
-    src: item.video, poster: item.image, controls: true, preload: 'none', loop: gif, muted: gif, playsInline: true,
-  });
+  if (item.type === 'animated_gif') return drawGif(item);
+  const video = el('video', { src: item.video, poster: item.image, controls: true, preload: 'none', playsInline: true });
   if (item.alt) video.setAttribute('aria-label', item.alt);
   return video;
+}
+
+// X sends GIFs as silent videos. They look like a picture here, and a click stops or plays them.
+function drawGif({ video: src, image, alt }) {
+  // Chrome stops an autoplaying video while it is out of sight.
+  const video = el('video', { src, poster: image, preload: 'none', loop: true, muted: true, playsInline: true, autoplay: playGifs && !isCalm() });
+  const button = el('button', { type: 'button', className: 'qv-gif', onclick: () => (video.paused ? video.play().catch(() => {}) : video.pause()) }, video);
+  const show = () => {
+    button.classList.toggle('qv-still', video.paused);
+    button.title = video.paused ? 'Play GIF' : 'Pause GIF';
+    button.ariaLabel = alt ? `${button.title}: ${alt}` : button.title;
+  };
+  for (const type of ['play', 'pause', 'emptied']) video.addEventListener(type, show);
+  show();
+  return button;
 }
 
 function drawPost(post, parent) {
@@ -1081,6 +1096,9 @@ function openSettings() {
   const fits = Math.max(1, Math.floor(innerWidth / MIN_COLUMN));
   const mark = el('input', { type: 'checkbox', id: 'qv-highlight', checked: highlight });
   mark.onchange = () => save(mark, 'highlight', mark.checked);
+  const gifs = el('input', { type: 'checkbox', id: 'qv-playGifs', checked: playGifs });
+  gifs.setAttribute('aria-describedby', 'qv-playGifs-hint');
+  gifs.onchange = () => save(gifs, 'playGifs', gifs.checked);
   const pin = el('select', { id: 'qv-stickyPost' },
     el('option', { value: 'auto' }, 'Automatic'),
     el('option', { value: 'opened' }, 'Post I opened'),
@@ -1101,6 +1119,8 @@ function openSettings() {
       'From 0 to 10. You can always go further back in the thread. Each one can load hidden X pages, so threads open more slowly and X is more likely to limit you.',
       { min: 0, max: 10, required: true }),
     el('div', {}, el('label', {}, 'Highlight the post I opened', mark)),
+    el('div', {}, el('label', {}, 'Play GIFs automatically', gifs),
+      el('p', { id: 'qv-playGifs-hint' }, 'When this is off, or your system asks for less motion, GIFs stay still until you click them.')),
     el('div', {}, el('label', {}, 'Pin a post while scrolling', pin),
       el('p', { id: 'qv-stickyPost-hint' }, 'Keeps one line of the post at the top once you scroll past it. Click the line to go to the post, and again to come back. '
         + 'Automatic pins the post you opened while you read its quotes and replies. After them, it pins the post being quoted or replied to, or else the first post.')),
@@ -1212,7 +1232,14 @@ chrome.storage.onChanged.addListener((changes) => {
   const end = view && view.start + Math.min(room(), view.columns.length);
   if (changes.columnCount) columnCount = changes.columnCount.newValue ?? 2;
   if (changes.stickyPost) stickyPost = changes.stickyPost.newValue ?? 'auto';
+  if (changes.playGifs) playGifs = changes.playGifs.newValue ?? true;
   if (!view) return;
+  if (changes.playGifs) {
+    for (const video of view.overlay.querySelectorAll('.qv-gif video')) {
+      video.autoplay = playGifs && !isCalm();
+      video.load(); // Starts over, playing or as a still picture.
+    }
+  }
   if (changes.columnCount && !view.overlay.hidden) place(end - room()); // Keeps the rightmost thread on screen.
   view.overlay.classList.toggle('qv-plain', !highlight);
   view.columns.forEach((column) => {
@@ -1230,7 +1257,7 @@ addEventListener('resize', () => {
 });
 
 (async () => {
-  ({ batch, highlight, earlierCount, columnCount, stickyPost } = await chrome.storage.sync.get({ batch, highlight, earlierCount, columnCount, stickyPost }));
+  ({ batch, highlight, playGifs, earlierCount, columnCount, stickyPost } = await chrome.storage.sync.get({ batch, highlight, playGifs, earlierCount, columnCount, stickyPost }));
   navigation.addEventListener('currententrychange', route);
   // Adding buttons before X has started would disturb it.
   if (document.readyState !== 'complete') await new Promise((resolve) => addEventListener('load', resolve, { once: true }));
