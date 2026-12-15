@@ -29,6 +29,8 @@ To update, replace the files in that folder with the new ones and click the relo
 - On a post's quotes page, click **Show thread view** in the title bar.
 - For settings, click the extension's toolbar button while you are on X.
 
+<img src="docs/settings.png" width="460" alt="The settings window, with its settings in three groups: Layout, Reading and Loading">
+
 ## Privacy
 
 The extension has no server and collects nothing. Your settings are kept in Chrome's synced storage. To preview a linked post, it sends that post's ID to X's public preview service, without your cookies.

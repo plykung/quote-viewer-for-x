@@ -1095,6 +1095,7 @@ function openSettings() {
     input.onchange = () => save(input, key, input.value ? input.valueAsNumber : null);
     return el('div', {}, el('label', {}, label, input), el('p', { id: `qv-${key}-hint` }, hint));
   };
+  const group = (name, ...settings) => el('fieldset', {}, el('legend', {}, name), ...settings);
   const fits = Math.max(1, Math.floor(innerWidth / MIN_COLUMN));
   const width = el('select', { id: 'qv-postWidth' },
     el('option', { value: 'narrow' }, 'Narrow'),
@@ -1119,22 +1120,25 @@ function openSettings() {
   pin.onchange = () => save(pin, 'stickyPost', pin.value);
   const dialog = el('dialog', { id: 'quote-viewer-settings', className: isDark() ? 'qv-dark' : '', ariaLabel: 'Quote Viewer settings' },
     el('h2', {}, 'Settings'),
-    number('columnCount', columnCount, 'Most threads side by side',
-      `2 is recommended for most screens, and 3 or more for wide monitors. This window has room for ${fits}. Narrower windows show fewer.`,
-      { min: 1, required: true }),
-    el('div', {}, el('label', {}, 'Post width', width),
-      el('p', { id: 'qv-postWidth-hint' }, 'How wide posts can get in each column. In a column with less room, they fill it.')),
-    number('batch', batch, 'Quotes or replies to load at a time', 'From 1 to 100. Leave it empty to load as many as X does.',
-      { min: 1, max: 100, placeholder: 'Same as X' }),
-    number('earlierCount', earlierCount, 'Earlier conversations to show at first',
-      'From 0 to 10. You can always go further back in the thread. Each one can load hidden X pages, so threads open more slowly and X is more likely to limit you.',
-      { min: 0, max: 10, required: true }),
-    el('div', {}, el('label', {}, 'Highlight the post I opened', mark)),
-    el('div', {}, el('label', {}, 'Play GIFs automatically', gifs),
-      el('p', { id: 'qv-playGifs-hint' }, 'When this is off, or your system asks for less motion, GIFs stay still until you click them.')),
-    el('div', {}, el('label', {}, 'Pin a post while scrolling', pin),
-      el('p', { id: 'qv-stickyPost-hint' }, 'Keeps one line of the post at the top once you scroll past it. Click the line to go to the post, and again to come back. '
-        + 'Automatic pins the post you opened while you read its quotes and replies. After them, it pins the post being quoted or replied to, or else the first post.')),
+    group('Layout',
+      number('columnCount', columnCount, 'Most threads side by side',
+        `2 is recommended for most screens, and 3 or more for wide monitors. This window has room for ${fits}. Narrower windows show fewer.`,
+        { min: 1, required: true }),
+      el('div', {}, el('label', {}, 'Post width', width),
+        el('p', { id: 'qv-postWidth-hint' }, 'How wide posts can get in each column. In a column with less room, they fill it.'))),
+    group('Reading',
+      el('div', {}, el('label', {}, 'Highlight the post I opened', mark)),
+      el('div', {}, el('label', {}, 'Pin a post while scrolling', pin),
+        el('p', { id: 'qv-stickyPost-hint' }, 'Keeps one line of the post at the top once you scroll past it. Click the line to go to the post, and again to come back. '
+          + 'Automatic pins the post you opened while you read its quotes and replies. After them, it pins the post being quoted or replied to, or else the first post.')),
+      el('div', {}, el('label', {}, 'Play GIFs automatically', gifs),
+        el('p', { id: 'qv-playGifs-hint' }, 'When this is off, or your system asks for less motion, GIFs stay still until you click them.'))),
+    group('Loading',
+      number('batch', batch, 'Quotes or replies to load at a time', 'From 1 to 100. Leave it empty to load as many as X does.',
+        { min: 1, max: 100, placeholder: 'Same as X' }),
+      number('earlierCount', earlierCount, 'Earlier conversations to show at first',
+        'From 0 to 10. You can always go further back in the thread. Each one can load hidden X pages, so threads open more slowly and X is more likely to limit you.',
+        { min: 0, max: 10, required: true })),
     el('footer', {}, status, el('button', { type: 'button', onclick: () => dialog.close() }, 'Close')));
   for (const type of ['keydown', 'keypress', 'keyup']) dialog.addEventListener(type, (e) => e.stopPropagation());
   dialog.addEventListener('click', (event) => event.target === dialog && dialog.close());
