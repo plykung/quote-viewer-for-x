@@ -11,20 +11,40 @@
 }
 #quote-viewer[hidden], #quote-viewer [hidden], .quote-viewer-float[hidden], .quote-viewer-inline[hidden] { display: none; }
 #quote-viewer nav {
-  display: flex; flex: none; align-items: center; gap: 16px; padding: 10px 16px; border-bottom: 1px solid var(--line);
+  display: flex; flex: none; align-items: center; justify-content: flex-end; gap: 16px; padding: 7px 16px; border-bottom: 1px solid var(--line);
+  min-height: 33px; /* As tall as the trail, so the columns stay put when it appears. */
 }
-#quote-viewer nav label { margin-right: auto; color: var(--muted); font-size: 13px; }
+#quote-viewer nav > button { flex: none; }
 #quote-viewer main { flex: 1; min-height: 0; overflow: clip; }
 
 /* One column per thread, in a row that slides. */
 #quote-viewer .qv-row { display: flex; height: 100%; transition: translate .28s ease; }
-#quote-viewer .qv-column { flex: 0 0 calc(100% / var(--shown, 1)); box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; outline: none; }
+#quote-viewer .qv-column { flex: 0 0 calc(100% / var(--shown, 1)); box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; outline: none; scroll-padding-top: calc(44px + 32px * var(--stuck, 0)); }
+/* Stays in sight, in line with the thread below it. */
+#quote-viewer .qv-bar {
+  position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between;
+  padding: 5px 8px 5px max(16px, calc(50% - 380px)); border-bottom: 1px solid var(--line);
+  background: var(--bg); color: var(--muted); font-size: 13px;
+}
+#quote-viewer .qv-bar :is(button, select) { scroll-margin-top: -80px; } /* Already in sight, so focusing it must not scroll the thread. */
+#quote-viewer .qv-bar .qv-close { padding: 0 8px; font-size: 20px; line-height: 26px; }
+/* Lies over the thread, so nothing moves when the sticky post comes or goes. */
+#quote-viewer .qv-stuck { position: absolute; top: calc(100% + 1px); left: 0; right: 0; }
+#quote-viewer .qv-sticky {
+  display: flex; gap: 8px; box-sizing: border-box; width: 100%; height: 32px; padding: 0 16px 0 max(16px, calc(50% - 380px));
+  border-bottom: 1px solid var(--line); border-radius: 0; background: var(--bg); font-weight: 400;
+}
+#quote-viewer .qv-sticky:hover { background: var(--pill); }
+#quote-viewer .qv-sticky:focus-visible { outline-offset: -2px; }
+#quote-viewer .qv-sticky b { color: var(--text); }
+#quote-viewer .qv-sticky .qv-avatar { flex: none; width: 20px; height: 20px; }
+#quote-viewer .qv-sticky .qv-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #quote-viewer .qv-column + .qv-column { border-left: 3px solid var(--linked); }
 #quote-viewer .qv-column.qv-first { border-left-color: transparent; }
 #quote-viewer .qv-column:focus-visible { outline: none; } /* It only takes focus so that keys scroll it. */
 #quote-viewer .qv-thread { max-width: 760px; margin: 0 auto; padding: 8px 16px 64px; }
 #quote-viewer .qv-finding { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 16px 0; color: var(--muted); }
-#quote-viewer .qv-trail { display: flex; flex: none; align-items: center; gap: 8px; padding: 5px 16px; border-bottom: 2px solid var(--linked); }
+#quote-viewer .qv-trail { display: flex; align-items: center; gap: 8px; min-width: 0; margin-right: auto; }
 #quote-viewer .qv-trail[hidden] { display: none; }
 #quote-viewer .qv-trail ol { position: relative; display: flex; gap: 22px; min-width: 0; margin: 0; padding: 3px; list-style: none; overflow-x: auto; scrollbar-width: none; }
 #quote-viewer .qv-trail li { position: relative; display: flex; flex: none; border-radius: 99px; }
@@ -207,8 +227,9 @@
 #quote-viewer-settings > div { margin-bottom: 16px; }
 #quote-viewer-settings label { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-weight: 600; }
 #quote-viewer-settings p { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
-#quote-viewer-settings input[type=number] {
-  box-sizing: border-box; flex: none; width: 112px; padding: 5px 10px; border: 1px solid var(--muted); border-radius: 8px;
+#quote-viewer-settings input[type=number] { width: 112px; }
+#quote-viewer-settings :is(input[type=number], select) {
+  box-sizing: border-box; flex: none; padding: 5px 10px; border: 1px solid var(--muted); border-radius: 8px;
   background: var(--bg); color: var(--text); font: inherit; font-weight: 400;
 }
 #quote-viewer-settings input[type=checkbox] { flex: none; width: 18px; height: 18px; margin: 0; }

@@ -36,6 +36,10 @@ _Avoid_: Panel, tab, pane
 The list of columns you went through, from the main thread to the last one opened.
 _Avoid_: Breadcrumbs, history
 
+**Sticky post**:
+A one-line copy of a post that stays at the top of a column after you scroll past the post itself. A column shows one at most. Settings call this pinning.
+_Avoid_: Header
+
 **Conversation**:
 A post that is not a reply, with all the replies below it. Quoting a post starts a new conversation.
 _Avoid_: Chain

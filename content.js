@@ -2,6 +2,7 @@ const POST_PATH = /^\/[^/]+\/status\/(\d+)(\/quotes)?\/?$/;
 const SCROLL_PAUSE = 1500;
 const MAX_INDENT = 8;
 const MIN_COLUMN = 420; // the narrowest a column may get, in pixels
+const STICKY_HEIGHT = 32; // one sticky post, as set in content.css
 const X_POST = /^https:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/(?:i\/web|(\w+))\/status\/(\d+)/;
 
 const posts = new Map(); // post id -> post
@@ -16,7 +17,7 @@ let batch = null; // posts to load at a time, or null to take as many as X sends
 let highlight = true; // whether the opened post stands out
 let earlierCount = 1; // earlier conversations to show without being asked
 let columnCount = 2; // the most threads to show side by side
-let sort = 'x';
+let stickyPost = 'auto'; // the post that stays at the top while scrolling: 'auto', 'opened', 'parent', 'first' or 'off'
 let view = null;
 
 const NOUN = { quotes: ['quote', 'quotes'], replies: ['reply', 'replies'] };
@@ -31,6 +32,7 @@ function loadedFor({ key, pinned }) {
 }
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const compact = new Intl.NumberFormat('en', { notation: 'compact' });
+const plainText = (post) => post.text.map((part) => part.label ?? part).join('');
 const count = (n, [one, many]) => `${compact.format(n)} ${n === 1 ? one : many}`;
 
 function el(tag, props = {}, ...children) {
@@ -45,6 +47,7 @@ const ICONS = {
   replies: 'M8 2.5a5.5 5.5 0 1 1-2.6 10.4L2.5 13.5l.7-2.8A5.5 5.5 0 0 1 8 2.5z',
   quotes: 'M6.5 4C4 4.6 2.5 6.4 2.5 9v3h4V8.5h-2M13.5 4C11 4.6 9.5 6.4 9.5 9v3h4V8.5h-2',
   earlier: 'M8 13.5v-11M3.5 7 8 2.5 12.5 7',
+  return: 'M8 2.5v11M3.5 9 8 13.5 12.5 9',
   more: 'M8 2a6 6 0 1 1 0 12A6 6 0 0 1 8 2zM8 5.5v5M5.5 8h5',
   end: 'M3 8.5l3.5 3.5L13 5',
   problem: 'M8 2 1.5 13.5h13zM8 6.5v3M8 11.5v.1',
@@ -326,7 +329,7 @@ async function openEarlier(column) {
   const kept = new Map([...column.branches]
     .filter((branch) => !branch.box.hidden)
     .map((branch) => [branch.key, { limit: branch.rows.size, outcome: branch.outcome }]));
-  const longer = createColumn({ id: root.id, path, focusId: column.focusId, from: column.from, kept });
+  const longer = createColumn({ id: root.id, path, focusId: column.focusId, from: column.from, kept, sort: column.sort });
   view.columns[view.columns.indexOf(column)] = longer;
   column.branches.forEach(stop);
   column.scroller.replaceWith(longer.scroller);
@@ -402,7 +405,9 @@ function draw(branch) {
   }
   // Sort only between batches, so the list does not jump while loading.
   if (!branch.loading) {
+    const { sort } = branch.column;
     if (sort === 'likes') shown.sort((a, b) => (b.likes ?? 0) - (a.likes ?? 0));
+    if (sort === 'quotes') shown.sort((a, b) => (b.quotes ?? 0) - (a.quotes ?? 0));
     if (sort === 'new') shown.sort((a, b) => b.created - a.created);
     const rows = shown.map((post) => branch.rows.get(post.id));
     if (rows.some((row, i) => row !== branch.list.children[i])) branch.list.append(...rows);
@@ -428,6 +433,13 @@ function drawToggle(branch) {
   rest.title = outcome === 'end' ? 'They may be private, deleted or hidden by X. Click to check again.' : 'Load more replies';
 }
 
+const scrollBehavior = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth');
+
+function goTo(body, block = 'center', target = body) {
+  target.scrollIntoView({ block, behavior: scrollBehavior() });
+  body.animate({ outline: ['3px solid var(--link)', '3px solid transparent'], outlineOffset: ['6px', '6px'], borderRadius: ['8px', '8px'] }, { duration: 1800, easing: 'ease-in' });
+}
+
 // An invisible strip over a thread line. It names the line while the pointer is on it, and a click goes to the post it starts from.
 function lineLabel(getBranch) {
   const strip = el('div', { className: 'qv-strip' });
@@ -444,11 +456,8 @@ function lineLabel(getBranch) {
     view.tip.hidden = true;
   };
   strip.onclick = () => {
-    const body = strip.closest('article').querySelector(':scope > .qv-body');
-    const isCalm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     view.tip.hidden = true;
-    body.scrollIntoView({ block: 'center', behavior: isCalm ? 'instant' : 'smooth' });
-    body.animate({ outline: ['3px solid var(--link)', '3px solid transparent'], outlineOffset: ['6px', '6px'], borderRadius: ['8px', '8px'] }, { duration: 1800, easing: 'ease-in' });
+    goTo(bodyOf(strip.closest('article')));
   };
   return strip;
 }
@@ -519,18 +528,17 @@ function drawContent(post, branches, kind, parentId) {
     type: 'button', className: 'qv-focus', title: 'View this post’s thread in a new column', onclick: () => openPost(column, post),
   }, icon('thread'), 'thread');
   if (focus) focus.dataset.target = post.id;
-  return [
-    drawAvatar(post),
-    el('div', { className: 'qv-body' },
-      lineLabel(() => branches.find((branch) => !branch.box.hidden)),
-      el('header', {}, ...drawAuthor(post), spoken, drawTime(post),
-        post.id === column.from ? el('span', { className: 'qv-note qv-here' }, 'You came from here') : null),
-      ...(content.length ? content : [drawBlank(post, kind, column)]),
-      el('div', { className: 'qv-actions' },
-        drawLike(post),
-        ...branches.flatMap((branch) => [branch.toggle, branch.rest]),
-        focus)),
-  ];
+  const body = el('div', { className: 'qv-body' },
+    lineLabel(() => branches.find((branch) => !branch.box.hidden)),
+    el('header', {}, ...drawAuthor(post), spoken, drawTime(post),
+      post.id === column.from ? el('span', { className: 'qv-note qv-here' }, 'You came from here') : null),
+    ...(content.length ? content : [drawBlank(post, kind, column)]),
+    el('div', { className: 'qv-actions' },
+      drawLike(post),
+      ...branches.flatMap((branch) => [branch.toggle, branch.rest]),
+      focus));
+  body.dataset.id = post.id;
+  return [drawAvatar(post), body];
 }
 
 // Stands in for the text of a post that only passes on the post above it.
@@ -718,26 +726,125 @@ function drawPost(post, parent) {
 
 const isOpen = (column) => view?.columns.includes(column) === true;
 const room = () => Math.max(1, Math.min(columnCount, Math.floor(innerWidth / MIN_COLUMN)));
+const bodyOf = (article) => article?.querySelector(':scope > .qv-body');
 const focusColumn = (position) => view.columns[position].scroller.focus({ preventScroll: true });
 
 // id is the post at the top, focusId the one that was opened, and from the post whose card led here.
-function createColumn({ id, path = new Map(), focusId = id, from, kept = new Map() }) {
-  const column = { id, path, focusId, from, kept, branches: new Set(), root: el('article', { className: 'qv-root' }) };
+function createColumn({ id, path = new Map(), focusId = id, from, kept = new Map(), sort = 'x' }) {
+  const column = { id, path, focusId, from, kept, sort, stuck: null, returnTo: null, branches: new Set(), root: el('article', { className: 'qv-root' }) };
   column.earlier = el('button', { type: 'button', className: 'qv-earlier', hidden: true, onclick: () => openEarlier(column) },
     icon('earlier'), 'Show earlier conversation');
   column.thread = el('div', { className: 'qv-thread' }, column.earlier, column.root);
-  column.scroller = el('section', { className: 'qv-column', tabIndex: -1 }, column.thread);
+  column.scroller = el('section', { className: 'qv-column', tabIndex: -1 }, drawBar(column), column.thread);
+  column.scroller.addEventListener('scroll', () => drawSticky(column), { passive: true });
   column.scroller.addEventListener('scrollend', () => {
     column.anchor = findAnchor(column);
   });
   // Photos and replies that load later would push the opened post away, so it stays in the middle until you take over.
-  new ResizeObserver(() => column.isCentered && center(column)).observe(column.thread);
+  new ResizeObserver(() => {
+    if (column.isCentered) center(column);
+    drawSticky(column);
+  }).observe(column.thread);
   for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
     column.scroller.addEventListener(type, () => {
       column.isCentered = false;
     }, { passive: true });
   }
   return column;
+}
+
+// The sort menu and the close button, with the sticky post hanging below them.
+function drawBar(column) {
+  const select = el('select', { ariaLabel: 'Sort quotes and replies in this thread' },
+    el('option', { value: 'x' }, 'X order'),
+    el('option', { value: 'likes' }, 'Likes'),
+    el('option', { value: 'quotes' }, 'Quotes'),
+    el('option', { value: 'new' }, 'New'));
+  select.value = column.sort;
+  select.onchange = () => {
+    column.sort = select.value;
+    column.branches.forEach(draw);
+    drawSticky(column);
+  };
+  column.stickyBox = el('div', { className: 'qv-stuck' });
+  column.bar = el('div', { className: 'qv-bar' }, el('label', {}, 'Sort by: ', select),
+    el('button', {
+      type: 'button', className: 'qv-close', title: 'Close this thread and the ones after it', ariaLabel: 'Close this thread', onclick: () => closeColumn(column),
+    }, '×'), column.stickyBox);
+  return column.bar;
+}
+
+// Keeps a one-line copy of the chosen post at the top once you have scrolled past it.
+// After a click on it, the line leads back to where you were, until you scroll past the post or that place again.
+function drawSticky(column) {
+  const { scroller, bar, stickyBox, root } = column;
+  const top = bar.getBoundingClientRect().bottom;
+  const isPast = (body) => {
+    const { height, bottom } = body?.getBoundingClientRect() ?? {};
+    return height > 0 && bottom <= top; // A post in a closed branch has no height.
+  };
+  // You are reading the highest post that the sticky one leaves in sight.
+  let reading = null;
+  let nearest = Infinity;
+  for (const body of scroller.querySelectorAll('.qv-body')) {
+    const { bottom } = body.getBoundingClientRect();
+    if (bottom > top + STICKY_HEIGHT && bottom < nearest) [reading, nearest] = [body, bottom];
+  }
+  const opened = scroller.querySelector('.qv-opened > .qv-body');
+  const found = {
+    opened,
+    parent: bodyOf(reading?.parentElement.parentElement.closest('article')), // what that post quotes or answers
+    first: bodyOf(root),
+  };
+  const { returnTo } = column;
+  if (returnTo) {
+    const { node, post } = returnTo;
+    const wasAtPost = returnTo.hasArrived;
+    returnTo.hasArrived ||= !isPast(post);
+    const isBack = node.getBoundingClientRect().top < returnTo.top - 1;
+    if (!node.getClientRects().length || isBack || (wasAtPost && isPast(post))) column.returnTo = null;
+  }
+  let stuck = column.returnTo;
+  // The opened post comes first only among its own quotes and replies.
+  const automatic = opened?.parentElement.contains(reading) ? ['opened', 'parent', 'first'] : ['parent', 'first'];
+  for (const name of stuck ? [] : stickyPost === 'auto' ? automatic : [stickyPost]) {
+    const body = found[name];
+    if (!isPast(body)) continue;
+    stuck = body;
+    break;
+  }
+  if (stuck === column.stuck) return;
+  column.stuck = stuck;
+  const hadFocus = stickyBox.contains(document.activeElement);
+  scroller.style.setProperty('--stuck', stuck ? 1 : 0);
+  stickyBox.replaceChildren(...(!stuck ? [] : [stuck === column.returnTo ? drawReturn(column) : drawPin(column, stuck)]));
+  // Replacing the line would take the keyboard focus with it.
+  if (hadFocus) (stickyBox.firstChild ?? scroller).focus({ preventScroll: true });
+}
+
+function drawPin(column, body) {
+  const { root, thread } = column;
+  const post = posts.get(body.dataset.id);
+  const onclick = () => {
+    const spot = findAnchor(column) ?? { node: root, top: root.getBoundingClientRect().top };
+    column.returnTo = { ...spot, post: body, hasArrived: false };
+    goTo(body, 'start', body === bodyOf(root) ? thread : body); // The first post goes all the way to the top.
+    drawSticky(column);
+  };
+  return el('button', { type: 'button', className: 'qv-sticky', title: 'Go to this post', onclick },
+    el('span', { className: `qv-avatar${post.isSquare ? ' qv-square' : ''}` }, post.avatar ? el('img', { src: post.avatar, alt: '' }) : null),
+    el('b', {}, post.handle),
+    el('span', { className: 'qv-line' }, plainText(post) || (post.media.length ? 'Photo or video' : 'No text')));
+}
+
+function drawReturn(column) {
+  const onclick = () => {
+    const { node, top } = column.returnTo;
+    column.returnTo = null;
+    column.scroller.scrollBy({ top: node.getBoundingClientRect().top - top, behavior: scrollBehavior() });
+    drawSticky(column);
+  };
+  return el('button', { type: 'button', className: 'qv-sticky', onclick }, icon('return'), 'Back to where you were');
 }
 
 const center = ({ scroller }) => scroller.querySelector('.qv-opened > .qv-body')?.scrollIntoView({ block: 'center' });
@@ -817,6 +924,15 @@ function cut(position) {
   }
 }
 
+// Closes a thread and the ones opened from it. Without the main thread there is nothing left to show.
+function closeColumn(column) {
+  const position = view.columns.indexOf(column);
+  if (position === 0) return showX();
+  cut(position);
+  place(view.start);
+  focusColumn(view.columns.length - 1);
+}
+
 // Shows a column with the one opened from it beside it, and the one before it when there is room.
 function look(position) {
   place(room() > 2 ? position - 1 : position);
@@ -864,7 +980,7 @@ function place(next, isResized = false) {
   const anchors = columns.map((column) => (isResized ? column.anchor : findAnchor(column)));
   row.style.setProperty('--shown', shown);
   row.style.translate = `${(-view.start * 100) / shown}%`;
-  drawTrail(isShown); // Moves the columns down when it appears.
+  drawTrail(isShown);
   columns.forEach((column, i) => {
     const { scroller } = column;
     scroller.inert = !isShown(i);
@@ -878,19 +994,15 @@ function place(next, isResized = false) {
 function drawTrail(isShown) {
   const { columns, trail, trailBar } = view;
   trailBar.hidden = columns.length === 1;
-  trail.replaceChildren(...columns.map(({ focusId }, i) => {
+  trail.replaceChildren(...columns.map((column, i) => {
+    const { focusId } = column;
     const post = posts.get(focusId) ?? previews.get(focusId);
-    const text = post?.text.map((part) => part.label ?? part).join('');
+    const text = post && plainText(post);
     const name = i === 0 ? 'Main thread' : post ? `${post.handle}${text ? `: ${text}` : ''}` : 'Linked post';
     return el('li', { className: isShown(i) ? 'qv-shown' : '' },
       el('button', { type: 'button', title: name, ariaCurrent: isShown(i) ? 'true' : null, onclick: () => look(i) }, name),
       i ? el('button', {
-        type: 'button', className: 'qv-close', title: 'Close this thread and the ones after it', ariaLabel: `Close ${name}`,
-        onclick: () => {
-          cut(i);
-          place(view.start);
-          focusColumn(view.columns.length - 1);
-        },
+        type: 'button', className: 'qv-close', title: 'Close this thread and the ones after it', ariaLabel: `Close ${name}`, onclick: () => closeColumn(column),
       }, '×') : null);
   }));
   trail.scrollLeft = trail.children[view.start].offsetLeft - 40;
@@ -900,30 +1012,20 @@ function drawTrail(isShown) {
 
 function openView(id, path = new Map(), focusId = id) {
   if (view) closeView();
-  const select = el('select', { ariaLabel: 'Sort quotes and replies' },
-    el('option', { value: 'x' }, 'X order'),
-    el('option', { value: 'likes' }, 'Likes'),
-    el('option', { value: 'new' }, 'New'));
-  select.value = sort;
-  select.onchange = () => {
-    sort = select.value;
-    view.columns.forEach(({ branches }) => branches.forEach(draw));
-  };
   const trail = el('ol', { ariaLabel: 'Threads you went through' });
   const trailBar = el('div', { className: 'qv-trail', hidden: true },
     el('button', { type: 'button', className: 'qv-back', title: 'Back one step (Esc)', onclick: back }, '← Back'), trail);
   const row = el('div', { className: 'qv-row' });
   const tip = el('div', { className: 'qv-tip', hidden: true });
   const overlay = el('div', { id: 'quote-viewer' },
-    el('nav', {},
-      el('label', {}, 'Sort by: ', select),
+    el('nav', {}, trailBar,
       el('button', { type: 'button', textContent: 'Settings', onclick: openSettings }),
       el('button', { type: 'button', textContent: 'Show X view', onclick: showX })),
-    trailBar, el('main', {}, row), tip);
+    el('main', {}, row), tip);
   // Keep typing here from triggering X's shortcuts, such as L to like.
   for (const type of ['keydown', 'keypress', 'keyup']) overlay.addEventListener(type, (e) => e.stopPropagation());
   overlay.addEventListener('keydown', ({ key, target }) => {
-    if (key === 'Escape' && target !== select) back();
+    if (key === 'Escape' && !target.matches('select')) back();
   });
   const column = createColumn({ id, path, focusId });
   view = { overlay, tip, trail, trailBar, row, columns: [column], start: 0, page: location.pathname };
@@ -979,6 +1081,15 @@ function openSettings() {
   const fits = Math.max(1, Math.floor(innerWidth / MIN_COLUMN));
   const mark = el('input', { type: 'checkbox', id: 'qv-highlight', checked: highlight });
   mark.onchange = () => save(mark, 'highlight', mark.checked);
+  const pin = el('select', { id: 'qv-stickyPost' },
+    el('option', { value: 'auto' }, 'Automatic'),
+    el('option', { value: 'opened' }, 'Post I opened'),
+    el('option', { value: 'parent' }, 'Post quoted or replied to'),
+    el('option', { value: 'first' }, 'First post'),
+    el('option', { value: 'off' }, 'None'));
+  pin.value = stickyPost;
+  pin.setAttribute('aria-describedby', 'qv-stickyPost-hint');
+  pin.onchange = () => save(pin, 'stickyPost', pin.value);
   const dialog = el('dialog', { id: 'quote-viewer-settings', className: isDark() ? 'qv-dark' : '', ariaLabel: 'Quote Viewer settings' },
     el('h2', {}, 'Settings'),
     number('columnCount', columnCount, 'Most threads side by side',
@@ -990,6 +1101,9 @@ function openSettings() {
       'From 0 to 10. You can always go further back in the thread. Each one can load hidden X pages, so threads open more slowly and X is more likely to limit you.',
       { min: 0, max: 10, required: true }),
     el('div', {}, el('label', {}, 'Highlight the post I opened', mark)),
+    el('div', {}, el('label', {}, 'Pin a post while scrolling', pin),
+      el('p', { id: 'qv-stickyPost-hint' }, 'Keeps one line of the post at the top once you scroll past it. Click the line to go to the post, and again to come back. '
+        + 'Automatic pins the post you opened while you read its quotes and replies. After them, it pins the post being quoted or replied to, or else the first post.')),
     el('footer', {}, status, el('button', { type: 'button', onclick: () => dialog.close() }, 'Close')));
   for (const type of ['keydown', 'keypress', 'keyup']) dialog.addEventListener(type, (e) => e.stopPropagation());
   dialog.addEventListener('click', (event) => event.target === dialog && dialog.close());
@@ -1097,10 +1211,14 @@ chrome.storage.onChanged.addListener((changes) => {
   if (changes.earlierCount) earlierCount = changes.earlierCount.newValue ?? 1;
   const end = view && view.start + Math.min(room(), view.columns.length);
   if (changes.columnCount) columnCount = changes.columnCount.newValue ?? 2;
+  if (changes.stickyPost) stickyPost = changes.stickyPost.newValue ?? 'auto';
   if (!view) return;
   if (changes.columnCount && !view.overlay.hidden) place(end - room()); // Keeps the rightmost thread on screen.
   view.overlay.classList.toggle('qv-plain', !highlight);
-  view.columns.forEach(({ branches }) => branches.forEach(draw));
+  view.columns.forEach((column) => {
+    column.branches.forEach(draw);
+    drawSticky(column);
+  });
 });
 
 chrome.runtime.onMessage.addListener((message) => {
@@ -1112,7 +1230,7 @@ addEventListener('resize', () => {
 });
 
 (async () => {
-  ({ batch, highlight, earlierCount, columnCount } = await chrome.storage.sync.get({ batch, highlight, earlierCount, columnCount }));
+  ({ batch, highlight, earlierCount, columnCount, stickyPost } = await chrome.storage.sync.get({ batch, highlight, earlierCount, columnCount, stickyPost }));
   navigation.addEventListener('currententrychange', route);
   // Adding buttons before X has started would disturb it.
   if (document.readyState !== 'complete') await new Promise((resolve) => addEventListener('load', resolve, { once: true }));
