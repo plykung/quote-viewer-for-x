@@ -2,7 +2,7 @@
 
 A Chrome extension that shows the quotes and replies of an X post as an indented discussion thread. Posts that are quoted or linked inside the thread open beside it.
 
-![Two threads side by side: a post with its quotes and replies on the left, and a post linked from one of them on the right](docs/screenshot.png)
+![Two threads side by side: a post pinned above its quotes and replies on the left, and a post linked from one of them on the right](docs/screenshot.png)
 
 *The people and posts in this picture are made up.*
 
