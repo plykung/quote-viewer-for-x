@@ -29,10 +29,10 @@
 #quote-viewer .qv-bar :is(button, select) { scroll-margin-top: -80px; } /* Already in sight, so focusing it must not scroll the thread. */
 #quote-viewer .qv-bar .qv-close { padding: 0 8px; font-size: 20px; line-height: 26px; }
 /* Lies over the thread, so nothing moves when the sticky post comes or goes. */
-#quote-viewer .qv-stuck { position: absolute; top: calc(100% + 1px); left: 0; right: 0; }
+#quote-viewer .qv-stuck { position: absolute; top: 100%; left: 0; right: 0; }
 #quote-viewer .qv-sticky {
   display: flex; gap: 8px; box-sizing: border-box; width: 100%; height: 32px; padding: 0 16px 0 max(16px, calc(50% - 380px));
-  border-bottom: 1px solid var(--line); border-radius: 0; background: var(--bg); font-weight: 400;
+  border: 0 solid var(--line); border-width: 1px 0; border-radius: 0; background: var(--bg); font-weight: 400;
 }
 #quote-viewer .qv-sticky:hover { background: var(--pill); }
 #quote-viewer .qv-sticky:focus-visible { outline-offset: -2px; }
