@@ -3,7 +3,12 @@
   --linked: #6b3fa0; --linked-pill: #f0e9f8;
   background: var(--bg); color: var(--text); color-scheme: light; font: 15px/1.45 system-ui, sans-serif;
 }
-#quote-viewer { position: fixed; inset: 0; z-index: 2147483646; display: flex; flex-direction: column; }
+#quote-viewer {
+  --width: 760px; --gutter: max(16px, calc(50% - var(--width) / 2)); /* The space on each side of the posts in a column. */
+  position: fixed; inset: 0; z-index: 2147483646; display: flex; flex-direction: column;
+}
+#quote-viewer[data-width=narrow] { --width: 600px; }
+#quote-viewer[data-width=wide] { --width: 1100px; }
 #quote-viewer.qv-dark, #quote-viewer-settings.qv-dark {
   --bg: #0e1113; --text: #e3e8ea; --muted: #9aa8af; --line: #36424a; --pill: #263138; --link: #7fb5f5; --quote: #7fb5f5; --reply: #f0a35e; --like: #ff5c9d; --warn: #f3c04b;
   --linked: #c3a1f0; --linked-pill: #2a2138;
@@ -23,15 +28,15 @@
 /* Stays in sight, in line with the thread below it. */
 #quote-viewer .qv-bar {
   position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between;
-  padding: 5px 8px 5px max(16px, calc(50% - 380px)); border-bottom: 1px solid var(--line);
+  padding: 5px var(--gutter); border-bottom: 1px solid var(--line);
   background: var(--bg); color: var(--muted); font-size: 13px;
 }
 #quote-viewer .qv-bar :is(button, select) { scroll-margin-top: -80px; } /* Already in sight, so focusing it must not scroll the thread. */
-#quote-viewer .qv-bar .qv-close { padding: 0 8px; font-size: 20px; line-height: 26px; }
-/* Lies over the thread, so nothing moves when the sticky post comes or goes. */
-#quote-viewer .qv-stuck { position: absolute; top: 100%; left: 0; right: 0; }
+#quote-viewer .qv-bar .qv-close { margin-right: -8px; padding: 0 8px; font-size: 20px; line-height: 26px; }
+/* Lies over the thread, so nothing moves when the sticky post comes or goes. Wide enough to cover the highlight around the opened post. */
+#quote-viewer .qv-stuck { position: absolute; top: 100%; inset-inline: calc(var(--gutter) - 8px); }
 #quote-viewer .qv-sticky {
-  display: flex; gap: 8px; box-sizing: border-box; width: 100%; height: 32px; padding: 0 16px 0 max(16px, calc(50% - 380px));
+  display: flex; gap: 8px; box-sizing: border-box; width: 100%; height: 32px; padding: 0 8px;
   border: 0 solid var(--line); border-width: 1px 0; border-radius: 0; background: var(--bg); font-weight: 400;
 }
 #quote-viewer .qv-sticky:hover { background: var(--pill); }
@@ -42,7 +47,7 @@
 #quote-viewer .qv-column + .qv-column { border-left: 3px solid var(--linked); }
 #quote-viewer .qv-column.qv-first { border-left-color: transparent; }
 #quote-viewer .qv-column:focus-visible { outline: none; } /* It only takes focus so that keys scroll it. */
-#quote-viewer .qv-thread { max-width: 760px; margin: 0 auto; padding: 8px 16px 64px; }
+#quote-viewer .qv-thread { padding: 8px var(--gutter) 64px; }
 #quote-viewer .qv-finding { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 16px 0; color: var(--muted); }
 #quote-viewer .qv-trail { display: flex; align-items: center; gap: 8px; min-width: 0; margin-right: auto; }
 #quote-viewer .qv-trail[hidden] { display: none; }

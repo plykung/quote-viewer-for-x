@@ -19,6 +19,7 @@ let playGifs = true; // whether GIFs play without being asked
 let earlierCount = 1; // earlier conversations to show without being asked
 let columnCount = 2; // the most threads to show side by side
 let stickyPost = 'auto'; // the post that stays at the top while scrolling: 'auto', 'opened', 'parent', 'first' or 'off'
+let postWidth = 'normal'; // how wide posts may get in a column: 'narrow', 'normal' or 'wide'
 let view = null;
 
 const NOUN = { quotes: ['quote', 'quotes'], replies: ['reply', 'replies'] };
@@ -1046,6 +1047,7 @@ function openView(id, path = new Map(), focusId = id) {
   view = { overlay, tip, trail, trailBar, row, columns: [column], start: 0, page: location.pathname };
   row.append(column.scroller);
   overlay.classList.toggle('qv-plain', !highlight);
+  overlay.dataset.width = postWidth;
   document.documentElement.append(overlay);
   placeEntries();
   fill(column);
@@ -1094,6 +1096,13 @@ function openSettings() {
     return el('div', {}, el('label', {}, label, input), el('p', { id: `qv-${key}-hint` }, hint));
   };
   const fits = Math.max(1, Math.floor(innerWidth / MIN_COLUMN));
+  const width = el('select', { id: 'qv-postWidth' },
+    el('option', { value: 'narrow' }, 'Narrow'),
+    el('option', { value: 'normal' }, 'Normal'),
+    el('option', { value: 'wide' }, 'Wide'));
+  width.value = postWidth;
+  width.setAttribute('aria-describedby', 'qv-postWidth-hint');
+  width.onchange = () => save(width, 'postWidth', width.value);
   const mark = el('input', { type: 'checkbox', id: 'qv-highlight', checked: highlight });
   mark.onchange = () => save(mark, 'highlight', mark.checked);
   const gifs = el('input', { type: 'checkbox', id: 'qv-playGifs', checked: playGifs });
@@ -1113,6 +1122,8 @@ function openSettings() {
     number('columnCount', columnCount, 'Most threads side by side',
       `2 is recommended for most screens, and 3 or more for wide monitors. This window has room for ${fits}. Narrower windows show fewer.`,
       { min: 1, required: true }),
+    el('div', {}, el('label', {}, 'Post width', width),
+      el('p', { id: 'qv-postWidth-hint' }, 'How wide posts can get in each column. In a column with less room, they fill it.')),
     number('batch', batch, 'Quotes or replies to load at a time', 'From 1 to 100. Leave it empty to load as many as X does.',
       { min: 1, max: 100, placeholder: 'Same as X' }),
     number('earlierCount', earlierCount, 'Earlier conversations to show at first',
@@ -1233,6 +1244,7 @@ chrome.storage.onChanged.addListener((changes) => {
   if (changes.columnCount) columnCount = changes.columnCount.newValue ?? 2;
   if (changes.stickyPost) stickyPost = changes.stickyPost.newValue ?? 'auto';
   if (changes.playGifs) playGifs = changes.playGifs.newValue ?? true;
+  if (changes.postWidth) postWidth = changes.postWidth.newValue ?? 'normal';
   if (!view) return;
   if (changes.playGifs) {
     for (const video of view.overlay.querySelectorAll('.qv-gif video')) {
@@ -1241,6 +1253,10 @@ chrome.storage.onChanged.addListener((changes) => {
     }
   }
   if (changes.columnCount && !view.overlay.hidden) place(end - room()); // Keeps the rightmost thread on screen.
+  if (changes.postWidth) {
+    view.overlay.dataset.width = postWidth;
+    if (!view.overlay.hidden) place(view.start, true); // The text has moved, as after a window resize.
+  }
   view.overlay.classList.toggle('qv-plain', !highlight);
   view.columns.forEach((column) => {
     column.branches.forEach(draw);
@@ -1257,7 +1273,7 @@ addEventListener('resize', () => {
 });
 
 (async () => {
-  ({ batch, highlight, playGifs, earlierCount, columnCount, stickyPost } = await chrome.storage.sync.get({ batch, highlight, playGifs, earlierCount, columnCount, stickyPost }));
+  ({ batch, highlight, playGifs, earlierCount, columnCount, stickyPost, postWidth } = await chrome.storage.sync.get({ batch, highlight, playGifs, earlierCount, columnCount, stickyPost, postWidth }));
   navigation.addEventListener('currententrychange', route);
   // Adding buttons before X has started would disturb it.
   if (document.readyState !== 'complete') await new Promise((resolve) => addEventListener('load', resolve, { once: true }));
