@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Quote Viewer for X",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Shows the quotes and replies of an X post as an indented discussion thread.",
   "minimum_chrome_version": "114",
   "permissions": ["storage"],
