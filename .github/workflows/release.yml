@@ -1,0 +1,26 @@
+# Pushing a tag such as v0.2.0 tests the extension, zips it and adds it to the Releases page.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check that the tag matches the version in manifest.json
+        run: test "$GITHUB_REF_NAME" = "v$(jq -r .version manifest.json)"
+      - run: node --test
+      - name: Zip the files Chrome needs
+        run: >
+          git archive --format=zip --prefix=quote-viewer-for-x/ --output="quote-viewer-for-x-$GITHUB_REF_NAME.zip"
+          HEAD manifest.json background.js hook.js parse.js content.js content.css LICENSE
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "quote-viewer-for-x-$GITHUB_REF_NAME.zip" --verify-tag --generate-notes

@@ -1,0 +1,219 @@
+#quote-viewer, #quote-viewer-settings {
+  --bg: #fff; --text: #1c2226; --muted: #576770; --line: #ccd6da; --pill: #e5ebee; --link: #0b57b0; --quote: #0b57b0; --reply: #9a4300; --like: #c4105f; --warn: #8a5300;
+  --linked: #6b3fa0; --linked-pill: #f0e9f8;
+  background: var(--bg); color: var(--text); color-scheme: light; font: 15px/1.45 system-ui, sans-serif;
+}
+#quote-viewer { position: fixed; inset: 0; z-index: 2147483646; display: flex; flex-direction: column; }
+#quote-viewer.qv-dark, #quote-viewer-settings.qv-dark {
+  --bg: #0e1113; --text: #e3e8ea; --muted: #9aa8af; --line: #36424a; --pill: #263138; --link: #7fb5f5; --quote: #7fb5f5; --reply: #f0a35e; --like: #ff5c9d; --warn: #f3c04b;
+  --linked: #c3a1f0; --linked-pill: #2a2138;
+  color-scheme: dark;
+}
+#quote-viewer[hidden], #quote-viewer [hidden], .quote-viewer-float[hidden], .quote-viewer-inline[hidden] { display: none; }
+#quote-viewer nav {
+  display: flex; flex: none; align-items: center; gap: 16px; padding: 10px 16px; border-bottom: 1px solid var(--line);
+}
+#quote-viewer nav label { margin-right: auto; color: var(--muted); font-size: 13px; }
+#quote-viewer main { flex: 1; min-height: 0; overflow: clip; }
+
+/* One column per thread, in a row that slides. */
+#quote-viewer .qv-row { display: flex; height: 100%; transition: translate .28s ease; }
+#quote-viewer .qv-column { flex: 0 0 calc(100% / var(--shown, 1)); box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; outline: none; }
+#quote-viewer .qv-column + .qv-column { border-left: 3px solid var(--linked); }
+#quote-viewer .qv-column.qv-first { border-left-color: transparent; }
+#quote-viewer .qv-column:focus-visible { outline: none; } /* It only takes focus so that keys scroll it. */
+#quote-viewer .qv-thread { max-width: 760px; margin: 0 auto; padding: 8px 16px 64px; }
+#quote-viewer .qv-finding { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 16px 0; color: var(--muted); }
+#quote-viewer .qv-trail { display: flex; flex: none; align-items: center; gap: 8px; padding: 5px 16px; border-bottom: 2px solid var(--linked); }
+#quote-viewer .qv-trail[hidden] { display: none; }
+#quote-viewer .qv-trail ol { position: relative; display: flex; gap: 22px; min-width: 0; margin: 0; padding: 3px; list-style: none; overflow-x: auto; scrollbar-width: none; }
+#quote-viewer .qv-trail li { position: relative; display: flex; flex: none; border-radius: 99px; }
+#quote-viewer .qv-trail li + li::before { content: '›'; position: absolute; left: -14px; top: 3px; color: var(--muted); }
+#quote-viewer .qv-trail li button { display: block; max-width: 210px; padding: 4px 10px; border-radius: 99px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#quote-viewer .qv-trail li .qv-close { padding-left: 0; }
+#quote-viewer .qv-trail .qv-shown { background: var(--linked-pill); }
+#quote-viewer .qv-trail .qv-shown button, #quote-viewer .qv-trail .qv-back { color: var(--linked); }
+#quote-viewer .qv-trail .qv-back { flex: none; }
+#quote-viewer p { margin: 0; }
+#quote-viewer a { color: var(--link); }
+#quote-viewer button, #quote-viewer select {
+  display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 4px 0; border: 0; border-radius: 4px;
+  font: 600 13px/1.4 system-ui, sans-serif; color: var(--muted); background: var(--bg); cursor: pointer;
+}
+#quote-viewer button:hover, #quote-viewer select:hover { color: var(--text); }
+#quote-viewer :focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+
+#quote-viewer button { background: none; }
+
+/* A post: avatar on the left, content beside it, branches below. */
+#quote-viewer article { position: relative; display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: 10px; padding-top: 16px; }
+#quote-viewer .qv-avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--pill); }
+#quote-viewer .qv-square { border-radius: 6px; }
+#quote-viewer .qv-avatar img { display: block; width: 100%; height: 100%; border-radius: inherit; }
+#quote-viewer .qv-name { color: var(--text); text-decoration: none; }
+#quote-viewer .qv-name:hover { text-decoration: underline; }
+#quote-viewer .qv-body { position: relative; padding-top: 5px; }
+#quote-viewer header { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; font-size: 13px; color: var(--muted); }
+#quote-viewer header b { color: var(--text); overflow-wrap: anywhere; }
+#quote-viewer .qv-author { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+#quote-viewer .qv-badge { display: inline-flex; flex: none; }
+#quote-viewer .qv-premium { color: #1d9bf0; }
+#quote-viewer .qv-business { color: #d9a514; }
+#quote-viewer .qv-government { color: #829aab; }
+#quote-viewer .qv-logo img { width: 15px; height: 15px; border: 1px solid var(--line); border-radius: 3px; object-fit: cover; }
+#quote-viewer .qv-private svg { width: 14px; height: 14px; }
+#quote-viewer .qv-note { padding: 0 7px; border: 1px solid var(--line); border-radius: 99px; font-size: 12px; overflow-wrap: anywhere; }
+#quote-viewer .qv-time { color: var(--muted); text-decoration: none; }
+#quote-viewer .qv-time:hover { text-decoration: underline; }
+#quote-viewer .qv-spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#quote-viewer .qv-text { margin: 6px 0 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+#quote-viewer .qv-clamped { max-height: 11.6em; overflow: hidden; }
+#quote-viewer .qv-media { position: relative; margin: 8px 0; }
+#quote-viewer .qv-media :is(img, video) { display: block; width: 100%; max-height: 520px; object-fit: contain; border-radius: 12px; background: var(--pill); }
+#quote-viewer .qv-slides {
+  display: flex; gap: 6px; aspect-ratio: 4 / 3; width: 100%; max-height: 520px; border-radius: 12px;
+  overflow: auto hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none;
+}
+#quote-viewer .qv-slides > * { flex: none; height: 100%; scroll-snap-align: center; scroll-snap-stop: always; }
+#quote-viewer .qv-arrow, #quote-viewer .qv-position { position: absolute; background: #000a; color: #fff; }
+#quote-viewer .qv-arrow { top: calc(50% - 17px); display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 50%; }
+#quote-viewer .qv-arrow:hover { background: #000d; color: #fff; }
+#quote-viewer .qv-arrow[aria-disabled=true] { opacity: .3; cursor: default; }
+#quote-viewer .qv-previous { left: 8px; }
+#quote-viewer .qv-next { right: 8px; }
+#quote-viewer .qv-position { top: 8px; right: 8px; padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 600; pointer-events: none; }
+#quote-viewer .qv-source { display: block; width: fit-content; margin: 0 0 6px; font-size: 13px; color: var(--muted); text-decoration: none; }
+#quote-viewer .qv-source:hover { text-decoration: underline; }
+#quote-viewer .qv-earlier { margin: 8px 0 0 8px; }
+#quote-viewer .qv-earlier:disabled { cursor: default; }
+
+/* The post that was opened. */
+#quote-viewer:not(.qv-plain) .qv-opened > .qv-body { border-radius: 8px; background: var(--pill); box-shadow: 0 0 0 8px var(--pill); }
+#quote-viewer .qv-quoted {
+  margin: 8px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 14px; color: var(--muted);
+}
+/* Violet always leads to another thread. */
+#quote-viewer .qv-quoted.qv-active { border-color: var(--linked); box-shadow: 0 0 0 1px var(--linked); }
+#quote-viewer .qv-linked { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; margin-top: 4px; font-size: 13px; }
+#quote-viewer .qv-open, #quote-viewer .qv-open:hover, #quote-viewer .qv-focus:hover, #quote-viewer .qv-focus.qv-active { color: var(--linked); }
+#quote-viewer .qv-blank { margin: 4px 0; font-size: 13px; font-style: italic; color: var(--muted); }
+#quote-viewer .qv-blank .qv-open { display: inline; font: inherit; font-weight: 600; }
+#quote-viewer .qv-open:hover { text-decoration: underline; }
+#quote-viewer .qv-here { border-color: var(--linked); color: var(--linked); }
+#quote-viewer .qv-quoted .qv-text { color: var(--text); }
+#quote-viewer .qv-quoted .qv-avatar { width: 20px; height: 20px; margin-right: -4px; }
+#quote-viewer .qv-quoted .qv-square { border-radius: 4px; }
+#quote-viewer .qv-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; font-size: 13px; font-weight: 600; color: var(--muted); }
+#quote-viewer .qv-like:hover, #quote-viewer .qv-like[aria-pressed=true] { color: var(--like); }
+#quote-viewer .qv-like[aria-pressed=true] path { fill: currentColor; }
+#quote-viewer .qv-toggle[aria-expanded=true] { color: var(--kind); }
+
+/* Quotes are blue and replies are orange. */
+#quote-viewer .qv-quotes { --kind: var(--quote); }
+#quote-viewer .qv-replies { --kind: var(--reply); }
+#quote-viewer .qv-branch { position: relative; grid-column: 1 / -1; margin-left: 42px; }
+#quote-viewer .qv-flat { margin-left: 0; }
+#quote-viewer .qv-footer { position: relative; display: flex; align-items: center; gap: 12px; padding-top: 12px; font-size: 13px; color: var(--muted); }
+#quote-viewer .qv-footer:empty { display: none; }
+#quote-viewer .qv-footer > svg { flex: none; }
+#quote-viewer .qv-is-more button { padding: 6px 14px; border: 1px solid var(--line); border-radius: 99px; color: var(--text); }
+#quote-viewer .qv-is-more button:hover { background: var(--pill); }
+#quote-viewer .qv-is-limited, #quote-viewer .qv-is-stalled { color: var(--warn); }
+#quote-viewer .qv-footer:not(.qv-is-more) button { color: var(--text); text-decoration: underline; }
+#quote-viewer .qv-spinner { width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--text); border-radius: 50%; animation: qv-spin 1s linear infinite; }
+@keyframes qv-spin { to { rotate: 1turn; } }
+@media (prefers-reduced-motion: reduce) { #quote-viewer .qv-spinner { animation: none; } #quote-viewer .qv-row { transition: none; } #quote-viewer .qv-slides { scroll-behavior: auto; } }
+
+/* The thread line runs down from an avatar, with a curve to each post below it. */
+#quote-viewer .qv-body::before,
+#quote-viewer .qv-branch:not(.qv-flat)::before,
+#quote-viewer .qv-branch:not(.qv-flat) > div > article::before,
+#quote-viewer .qv-branch:not(.qv-flat) > div > article::after,
+#quote-viewer .qv-branch:not(.qv-flat) > .qv-footer::before {
+  content: ''; position: absolute; top: 0; left: -27px; border: 0 solid color-mix(in srgb, var(--kind) 60%, var(--bg)); pointer-events: none;
+}
+#quote-viewer .qv-branch > div > article::before { width: 22px; height: 32px; border-width: 0 0 2px 2px !important; border-bottom-left-radius: 14px; }
+#quote-viewer .qv-branch > .qv-footer::before { width: 20px; height: 26px; border-width: 0 0 2px 2px !important; border-bottom-left-radius: 14px; }
+#quote-viewer .qv-branch > div > article::after { bottom: 0; border-left-width: 2px !important; }
+#quote-viewer .qv-branch:has(> .qv-footer:empty) > div > article:last-child::after { display: none; }
+/* From the avatar to the first open branch. */
+#quote-viewer .qv-body::before { display: none; top: 36px; bottom: 0; border-left-width: 2px; }
+#quote-viewer article:has(> .qv-quotes:not([hidden], .qv-flat)) > .qv-body::before { display: block; --kind: var(--quote); }
+#quote-viewer article:has(> .qv-replies:not([hidden], .qv-flat)) > .qv-body::before { display: block; --kind: var(--reply); }
+/* Hovering a line brightens it and shows its name. */
+#quote-viewer .qv-strip { cursor: pointer; position: absolute; z-index: 1; top: 0; bottom: 0; left: -36px; width: 20px; }
+#quote-viewer .qv-body > .qv-strip { top: 36px; }
+#quote-viewer .qv-flat > .qv-strip { display: none; }
+#quote-viewer .qv-strip:hover { background: linear-gradient(currentColor, currentColor) 9px 0 / 2px 100% no-repeat; color: var(--kind); }
+#quote-viewer .qv-body > .qv-strip { display: none; }
+#quote-viewer article:has(> .qv-branch:not([hidden], .qv-flat)) > .qv-body > .qv-strip { display: block; }
+#quote-viewer article:has(> .qv-quotes:not([hidden])) > .qv-body > .qv-strip { --kind: var(--quote); }
+#quote-viewer article:has(> .qv-replies:not([hidden])) > .qv-body > .qv-strip { --kind: var(--reply); }
+#quote-viewer .qv-tip {
+  position: fixed; top: 0; left: 0; z-index: 2; padding: 3px 10px; border: 1px solid var(--kind); border-radius: 6px;
+  background: var(--bg); color: var(--kind); font-size: 13px; font-weight: 600; pointer-events: none;
+}
+/* Past the replies to the quotes, when both are open. */
+#quote-viewer .qv-branch::before { display: none; bottom: 0; border-left-width: 2px !important; }
+#quote-viewer .qv-replies:has(+ .qv-quotes:not([hidden]))::before { display: block; }
+
+/* One reply continues straight down from the post above it, without an indent. */
+#quote-viewer article { reading-flow: grid-order; }
+#quote-viewer .qv-straight { order: 1; margin-left: 0; }
+#quote-viewer .qv-straight > :is(.qv-footer, .qv-strip) { display: none; }
+#quote-viewer .qv-straight::before, #quote-viewer .qv-straight > div > article::after { display: none !important; }
+#quote-viewer main .qv-branch.qv-straight > div > article::before { left: 15px; width: 0; height: 14px; border-width: 0 0 0 2px !important; border-radius: 0; }
+#quote-viewer .qv-rest { color: var(--reply); }
+/* Quotes of a post inside it step aside, and the reply line passes them. */
+#quote-viewer article:has(> .qv-straight:not([hidden])) > .qv-quotes:not(.qv-flat) { margin-left: 84px; }
+#quote-viewer article:has(> .qv-straight:not([hidden])) > .qv-quotes:not(.qv-flat)::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: -69px; border-left: 2px solid color-mix(in srgb, var(--reply) 60%, var(--bg));
+}
+/* A gap before the next separate reply. */
+#quote-viewer main article:has(> .qv-straight:not([hidden])) + article { padding-top: 36px; }
+#quote-viewer main .qv-branch:not(.qv-flat) > div > article:has(> .qv-straight:not([hidden])) + article::before { height: 52px; }
+
+/* Stays in the viewport behind the overlay, so Chrome keeps it running. */
+.qv-frame { position: fixed; top: 0; left: 0; width: 640px; height: 900px; border: 0; opacity: 0; pointer-events: none; z-index: -1; }
+.quote-viewer-float, .quote-viewer-inline { display: inline-flex; align-items: center; gap: 6px; }
+.quote-viewer-inline {
+  align-self: center; flex: none; width: fit-content; margin-inline: 8px; padding: 3px 10px; border: 1px solid; background: none; cursor: pointer; border-radius: 99px;
+  font: 600 13px/1.3 system-ui, sans-serif; text-decoration: none; white-space: nowrap;
+}
+.quote-viewer-inline:hover { text-decoration: underline; }
+/* Sits above X's click area for the whole post. */
+.quote-viewer-row { position: relative; z-index: 20; display: flex; gap: 6px; margin: 2px 0 0 4px; color: #71767b; }
+.quote-viewer-row > * {
+  display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%;
+  background: none; color: inherit; cursor: pointer;
+}
+.quote-viewer-row svg { width: 18px; height: 18px; }
+.quote-viewer-row > *:hover { background: #1d9bf01f; color: #1d9bf0; }
+.quote-viewer-row > [hidden] { display: none; }
+.quote-viewer-row > :disabled { cursor: progress; animation: quote-viewer-pulse 1s ease-in-out infinite alternate; }
+@keyframes quote-viewer-pulse { to { opacity: .3; } }
+.quote-viewer-float {
+  position: fixed; right: 20px; bottom: 80px; z-index: 2147483646; padding: 10px 16px; border: 0; border-radius: 99px;
+  background: #1c2226; color: #fff; box-shadow: 0 0 0 1px #fff5; font: 600 14px system-ui, sans-serif; text-decoration: none; cursor: pointer;
+}
+:is(.quote-viewer-float, .quote-viewer-inline, .quote-viewer-row > *):focus-visible { outline: 3px solid #7fb5f5; outline-offset: 2px; }
+
+#quote-viewer-settings {
+  box-sizing: border-box; width: min(460px, calc(100vw - 32px)); max-height: calc(100vh - 32px); margin: auto; padding: 16px 24px 20px; overflow-y: auto;
+  border: 1px solid var(--line); border-radius: 14px;
+}
+#quote-viewer-settings::backdrop { background: #0007; }
+#quote-viewer-settings h2 { margin: 0 0 12px; font-size: 19px; }
+#quote-viewer-settings > div { margin-bottom: 16px; }
+#quote-viewer-settings label { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-weight: 600; }
+#quote-viewer-settings p { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+#quote-viewer-settings input[type=number] {
+  box-sizing: border-box; flex: none; width: 112px; padding: 5px 10px; border: 1px solid var(--muted); border-radius: 8px;
+  background: var(--bg); color: var(--text); font: inherit; font-weight: 400;
+}
+#quote-viewer-settings input[type=checkbox] { flex: none; width: 18px; height: 18px; margin: 0; }
+#quote-viewer-settings footer { display: flex; align-items: center; justify-content: space-between; }
+#quote-viewer-settings button {
+  padding: 6px 16px; border: 1px solid var(--line); border-radius: 99px; background: none; color: inherit; font: 600 13px/1.4 system-ui, sans-serif; cursor: pointer;
+}
+#quote-viewer-settings :focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }

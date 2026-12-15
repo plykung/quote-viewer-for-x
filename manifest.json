@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "Quote Viewer for X",
+  "version": "0.2.0",
+  "description": "Shows the quotes and replies of an X post as an indented discussion thread.",
+  "minimum_chrome_version": "114",
+  "permissions": ["storage"],
+  "host_permissions": ["https://cdn.syndication.twimg.com/*"],
+  "action": { "default_title": "Quote Viewer settings" },
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://x.com/*"],
+      "js": ["hook.js"],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": true
+    },
+    {
+      "matches": ["https://x.com/*"],
+      "js": ["parse.js", "content.js"],
+      "css": ["content.css"],
+      "run_at": "document_start"
+    }
+  ]
+}

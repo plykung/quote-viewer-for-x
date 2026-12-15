@@ -1,0 +1,22 @@
+# Private keys and secrets. A .pem file here would be the extension's signing key.
+*.pem
+*.key
+.env*
+
+# Built packages. GitHub makes these for each release.
+*.zip
+*.crx
+
+# Saved X traffic, which can hold your login
+*.har
+
+# Tools and personal settings
+node_modules/
+.claude/
+.vscode/
+.idea/
+
+# Files the system makes
+.DS_Store
+Thumbs.db
+desktop.ini
